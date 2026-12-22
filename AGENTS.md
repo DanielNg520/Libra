@@ -13,7 +13,7 @@ Smallest correct diff; reuse before adding; code goes through TriAPI's rebuild p
 
 ## START HERE (next session)
 Next step: verify the suspected findings F23, F217, F221, then fix by TriAPI dispatch.
-Before winter classes: set `LIBRA_TERM` in `.config/libra.env` (still `FA26`); the vault has no active course folders yet.
+Winter 2027 (`LIBRA_TERM=WI27`): vault has `ECE 143/` and `CSE 190/`; the owner adds a third course later (owner, 2026-12-21).
 Test command: `uv run --extra fedora --extra plot --extra study --extra anki pytest -q`; without `anki` the sync tests skip.
 
 ## Owner decisions
