@@ -171,6 +171,49 @@ class PrecedentsTest(unittest.TestCase):
         self.assertIn("HW1_sol.pdf", out)
         self.assertNotIn("HW2_sol.pdf", out)
 
+    def test_possible_solutions_text(self) -> None:
+        c = COURSE
+        self._make_source(f"{c}/Homework/PS1.pdf")
+        self._make_source(f"{c}/Homework/PS2.pdf")
+        self._make_reading(f"{c}/Homework/PS2.pdf", "alpha")
+        self._make_source(f"{c}/Homework/HW1_sol.pdf")
+        self._make_source(f"{c}/Homework/PS1_submission.pdf")
+        self._make_source(f"{c}/Homework/PS2_Submission (second export).pdf")
+        self._make_source(f"{c}/Homework/Outdated/old.pdf")
+        self._make_source(f"{c}/Slides/lec1.pdf")
+
+        code, out, _ = self._cli(*self._course_arg(), "zzz")
+        self.assertEqual(code, 1)
+        self.assertIn("## 2 Discussion", out)
+        solutions_section = out.split("## 2 Discussion", 1)[0]
+        self.assertIn(f"may contain solutions, read directly: {c}/Homework/PS1.pdf", solutions_section)
+        self.assertIn(f"may contain solutions, read directly: {c}/Homework/PS2.pdf", solutions_section)
+        for rel in (
+            f"{c}/Homework/HW1_sol.pdf",
+            f"{c}/Homework/PS1_submission.pdf",
+            f"{c}/Homework/PS2_Submission (second export).pdf",
+            f"{c}/Homework/Outdated/old.pdf",
+            f"{c}/Slides/lec1.pdf",
+        ):
+            self.assertNotIn(f"may contain solutions, read directly: {rel}", out)
+
+    def test_possible_solutions_json(self) -> None:
+        c = COURSE
+        self._make_transcript("2024-01-01.json", "alpha")
+
+        code, out, err = self._cli(*self._course_arg(), "--json", "alpha")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["possible_solutions"], [])
+
+        self._make_source(f"{c}/Homework/PS1.pdf")
+        self._make_source(f"{c}/Homework/PS1_submission.pdf")
+        self._make_source(f"{c}/Homework/HW1_sol.pdf")
+        self._make_reading(f"{c}/Homework/HW1_sol.pdf", "alpha")
+
+        code, out, err = self._cli(*self._course_arg(), "--json", "alpha")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["possible_solutions"], [f"{c}/Homework/PS1.pdf"])
+
     # --- json mode -------------------------------------------------------
 
     def test_json_mode(self) -> None:

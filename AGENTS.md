@@ -172,7 +172,7 @@ F22 trace: `_conflict_copies` walk is not duplication; catalog skips copies per 
 Seam (TR): `--printed` fails (`printed_page_unknown`) on about the last 20 printed pages and on roman front matter; verified live (PRML 738).
 Seam (TR): chapter numbers follow map order; a map opening with a part heading (BDA `Background`) shifts them; the answer names the title read.
 Seam (TR): `--printed` runs `pdftotext` over the whole book per call (about 2 s); `_resolve_printed_pages` leaves `int | None` unnarrowed for mypy.
-Seam: solution names need a `sol|solution|key|answer` token; a solution file named otherwise (e.g. `hw1_ans.pdf`) lands in no tier.
+Rule: `Homework/` files without a solution token, submissions excepted, are listed as `may contain solutions, read directly:` (`possible_solutions` in `--json`); their text is never ranked in a tier.
 Seam: default prompt on an image without handwriting gets null content; `ocr` prints `no content (finish_reason stop)`, exit 1.
 Seam: the agent guard stops careless agents, not deliberate ones; an agent can set `LIBRA_OWNER_OK=1`; other harnesses are unchecked.
 Seam: `whisper` and `fetch` take no lock against each other; concurrent vault commits can fail on the git index lock and retry next run.

@@ -111,6 +111,22 @@ def _unsearched_paths(root: Path, course_dir: Path, tier: str) -> List[str]:
     return unsearched
 
 
+def _possible_solutions(root: Path, course_dir: Path) -> List[str]:
+    folder_name, _ = _TIER_TABLE["solutions"]
+    folder = course_dir / folder_name
+    if not folder.is_dir():
+        return []
+    entries = folder_entries(folder, course_dir, root)
+    possible: List[str] = []
+    for entry in entries:
+        path = entry["path"]
+        name = Path(path).name
+        if is_solution_name(name) or "submission" in name.lower():
+            continue
+        possible.append(path)
+    return possible
+
+
 def _print_tier_text(
     tier: str,
     rank: int,
@@ -194,6 +210,7 @@ def cmd_precedents(args: argparse.Namespace, root: Path) -> int:
     unsearched_by_tier = {
         tier: _unsearched_paths(root, course_dir, tier) for tier in TIERS
     }
+    possible_solutions = _possible_solutions(root, course_dir)
 
     if args.json:
         output: Dict[str, Any] = {
@@ -210,6 +227,7 @@ def cmd_precedents(args: argparse.Namespace, root: Path) -> int:
                 )
                 for rank, tier in enumerate(TIERS, start=1)
             ],
+            "possible_solutions": possible_solutions,
         }
         json.dump(output, sys.stdout, ensure_ascii=False, indent=2)
         print()
@@ -228,6 +246,9 @@ def cmd_precedents(args: argparse.Namespace, root: Path) -> int:
                 args.context,
                 args.limit,
             )
+            if tier == "solutions":
+                for path in possible_solutions:
+                    print(f"may contain solutions, read directly: {path}")
 
     any_hits = any(tier_hits[tier] for tier in TIERS)
     if not any_hits:
