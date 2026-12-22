@@ -13,6 +13,7 @@ Smallest correct diff; reuse before adding; code goes through TriAPI's rebuild p
 
 ## START HERE (next session)
 Next step: verify the suspected findings F23, F217, F221, then fix by TriAPI dispatch.
+Before winter classes: set `LIBRA_TERM` in `.config/libra.env` (still `FA26`); the vault has no active course folders yet.
 Test command: `uv run --extra fedora --extra plot --extra study --extra anki pytest -q`; without `anki` the sync tests skip.
 
 ## Owner decisions
@@ -58,7 +59,7 @@ Vault keeps `Tools/tests/fixtures/ece108_quiz1/` (exam-prep P1 fixture, cited in
 Trap: `LECTURE_NOTES_DIR = "Lecture notes"` is an output dir; a vault folder of that name (any case on the Mac) is never a source.
 Trap: vault `Tools/` has no hooks; set `PYTHONDONTWRITEBYTECODE=1` when testing there, or `__pycache__` syncs to Drive.
 Trap: `libra read` paths are vault-relative (`ECE 108/Discussion/x.pdf`), not course-relative; a course-relative path answers `unknown_source`.
-Cleanup 2026-10-24: 174 writer files trashed (vault `d3fe20d`); restore from Fedora `~/.local/share/Trash`; manifest `~/.cache/spike-20261024/cleanup-manifest.txt`.
+Cleanup 2026-10-24: 174 writer files trashed (vault `d3fe20d`); restore from vault git `d3fe20d^`; manifest `~/.cache/spike-20261024/cleanup-manifest.txt`.
 Seam: Study notes are untracked in vault git (owner, 2026-10-29); vault-wide note edits have no git undo; Drive keeps 30-day versions.
 
 ## Architecture
