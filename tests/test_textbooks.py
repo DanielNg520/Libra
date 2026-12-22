@@ -228,7 +228,6 @@ def test_book_map_full_build_and_cache(tmp_path: Path, monkeypatch: pytest.Monke
     assert result.complete is True
     assert result.edition == "2nd"
     assert result.year == 2006
-    assert result.built is True
     assert [(e.title, e.first, e.last, e.sections) for e in result.entries] == [
         ("Intro", 11, 30, ()),
         ("Long Chapter (part 1/2)", 31, 89, ("Part B",)),
@@ -245,7 +244,6 @@ def test_book_map_full_build_and_cache(tmp_path: Path, monkeypatch: pytest.Monke
         raise AssertionError("chat_fn called on cached map")
 
     cached = textbooks.book_map(settings, path, sha, chat_fn=raises)
-    assert cached.built is False
     assert cached.entries == result.entries
 
 
@@ -272,9 +270,8 @@ def test_book_map_key_mismatch_rebuilds(tmp_path: Path, monkeypatch: pytest.Monk
         calls += 1
         return _chat_reply()
 
-    result = textbooks.book_map(settings, tmp_path / "book.pdf", sha, chat_fn=counting_chat)
+    textbooks.book_map(settings, tmp_path / "book.pdf", sha, chat_fn=counting_chat)
     assert calls == 1
-    assert result.built is True
 
 
 def test_book_map_unusable_fresh_served_from_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -297,7 +294,6 @@ def test_book_map_unusable_fresh_served_from_cache(tmp_path: Path, monkeypatch: 
 
     result = textbooks.book_map(settings, tmp_path / "book.pdf", sha, chat_fn=raises)
     assert result.entries == ()
-    assert result.built is False
 
 
 def test_book_map_unusable_stale_rebuilds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -327,9 +323,8 @@ def test_book_map_unusable_stale_rebuilds(tmp_path: Path, monkeypatch: pytest.Mo
         calls += 1
         return json.dumps(reply)
 
-    result = textbooks.book_map(settings, tmp_path / "book.pdf", sha, chat_fn=counting_chat)
+    textbooks.book_map(settings, tmp_path / "book.pdf", sha, chat_fn=counting_chat)
     assert calls == 1
-    assert result.built is True
 
 
 def test_scanned_map_never_retried(tmp_path: Path) -> None:
@@ -466,7 +461,6 @@ def test_book_map_missing_title_uses_file_stem(tmp_path: Path, monkeypatch: pyte
     path.write_bytes(b"x")
     result = textbooks.book_map(settings, path, "sha6", chat_fn=_fake_chat(json.dumps(reply)))
     assert result.title == "Duda copy"
-    assert result.built is True
     assert (settings.state_dir / READS_DIR / "books" / "sha6.json").exists()
 
 
@@ -540,7 +534,6 @@ def _make_book(
     *,
     complete: bool = True,
     searchable: bool = True,
-    built: bool = False,
     authors: str = "Test Author",
 ) -> textbooks.BookMap:
     return textbooks.BookMap(
@@ -552,7 +545,6 @@ def _make_book(
         searchable=searchable,
         complete=complete,
         entries=(),
-        built=built,
     )
 
 
@@ -562,98 +554,9 @@ def test_check_copies_incomplete_report_only(tmp_path: Path) -> None:
     bad_path.write_bytes(b"data")
     good = _make_book("Same Title", "2nd", 2010, 200)
     incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(settings, {"good.pdf": good, "bad.pdf": incomplete}, linked=set(), delete=False)
+    lines = textbooks.check_copies({"good.pdf": good, "bad.pdf": incomplete}, linked=set())
     assert lines == ["bad.pdf: incomplete; keep good.pdf (report only)"]
     assert bad_path.exists()
-
-def test_check_copies_incomplete_delete(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    course_dir = settings.obsidian_academic_vault_dir / "ECE 253" / "Textbooks"
-    course_dir.mkdir(parents=True)
-    bad_path = course_dir / "bad.pdf"
-    bad_path.write_bytes(b"data")
-    good_path = course_dir / "good.pdf"
-    good_path.write_bytes(b"good")
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(
-        settings,
-        {"ECE 253/Textbooks/good.pdf": good, "ECE 253/Textbooks/bad.pdf": incomplete},
-        linked=set(),
-        delete=True,
-    )
-    assert lines == ["ECE 253/Textbooks/bad.pdf: incomplete; keep ECE 253/Textbooks/good.pdf (deleted)"]
-    assert not bad_path.exists()
-    assert good_path.read_bytes() == b"good"
-
-def test_check_copies_delete_nested_textbooks_kept(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    course_dir = settings.obsidian_academic_vault_dir / "ECE 253" / "Textbooks" / "old"
-    course_dir.mkdir(parents=True)
-    bad_path = course_dir / "bad.pdf"
-    bad_path.write_bytes(b"data")
-    good_path = course_dir / "good.pdf"
-    good_path.write_bytes(b"good")
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(
-        settings,
-        {"ECE 253/Textbooks/old/good.pdf": good, "ECE 253/Textbooks/old/bad.pdf": incomplete},
-        linked=set(),
-        delete=True,
-    )
-    assert lines == ["ECE 253/Textbooks/old/bad.pdf: incomplete; keep ECE 253/Textbooks/old/good.pdf (outside Textbooks, kept)"]
-    assert bad_path.exists()
-    assert good_path.read_bytes() == b"good"
-
-
-def test_check_copies_delete_outside_textbooks_kept(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    bad_path = settings.obsidian_academic_vault_dir / "bad.pdf"
-    bad_path.write_bytes(b"data")
-    good_path = settings.obsidian_academic_vault_dir / "good.pdf"
-    good_path.write_bytes(b"good")
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(settings, {"good.pdf": good, "bad.pdf": incomplete}, linked=set(), delete=True)
-    assert lines == ["bad.pdf: incomplete; keep good.pdf (outside Textbooks, kept)"]
-    assert bad_path.exists()
-    assert good_path.read_bytes() == b"good"
-
-
-def test_check_copies_delete_textbooks_root_kept(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    textbooks_dir = settings.obsidian_academic_vault_dir / "Textbooks"
-    textbooks_dir.mkdir(parents=True)
-    bad_path = textbooks_dir / "bad.pdf"
-    bad_path.write_bytes(b"data")
-    good_path = textbooks_dir / "good.pdf"
-    good_path.write_bytes(b"good")
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(
-        settings,
-        {"Textbooks/good.pdf": good, "Textbooks/bad.pdf": incomplete},
-        linked=set(),
-        delete=True,
-    )
-    assert lines == ["Textbooks/bad.pdf: incomplete; keep Textbooks/good.pdf (outside Textbooks, kept)"]
-    assert bad_path.exists()
-    assert good_path.read_bytes() == b"good"
-
-def test_check_copies_linked_kept(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False)
-    lines = textbooks.check_copies(settings, {"good.pdf": good, "bad.pdf": incomplete}, linked={"bad.pdf"}, delete=True)
-    assert lines == ["bad.pdf: incomplete; keep good.pdf (linked, kept)"]
-
-def test_check_copies_built_kept(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    good = _make_book("Same Title", "2nd", 2010, 200)
-    incomplete = _make_book("Same Title", "2nd", 2010, 200, complete=False, built=True)
-    lines = textbooks.check_copies(settings, {"good.pdf": good, "bad.pdf": incomplete}, linked=set(), delete=True)
-    assert lines == ["bad.pdf: incomplete; keep good.pdf (built this run, kept)"]
 
 def test_check_copies_edition_logged_only(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
@@ -661,52 +564,32 @@ def test_check_copies_edition_logged_only(tmp_path: Path) -> None:
     old_path.write_bytes(b"data")
     old = _make_book("Same Title", "1st", 2005, 100)
     new = _make_book("Same Title", "2nd", 2010, 200)
-    lines = textbooks.check_copies(settings, {"old.pdf": old, "new.pdf": new}, linked=set(), delete=True)
+    lines = textbooks.check_copies({"old.pdf": old, "new.pdf": new}, linked=set())
     assert lines == ["old.pdf: older or same edition; keep new.pdf (logged only)"]
     assert old_path.exists()
 
-def test_check_copies_different_titles(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
+def test_check_copies_different_titles() -> None:
     a = _make_book("Alpha", "1st", 2000, 100)
     b = _make_book("Beta", "1st", 2000, 100)
-    assert textbooks.check_copies(settings, {"a.pdf": a, "b.pdf": b}, linked=set(), delete=True) == []
+    assert textbooks.check_copies({"a.pdf": a, "b.pdf": b}, linked=set()) == []
 
 
-def test_check_copies_distinct_volumes_not_grouped(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
+def test_check_copies_distinct_volumes_not_grouped() -> None:
     a = _make_book("Probabilistic Machine Learning: An Introduction", "1st", 2000, 100)
     b = _make_book("Probabilistic Machine Learning: Advanced Topics", "1st", 2000, 100, complete=False)
-    assert textbooks.check_copies(settings, {"a.pdf": a, "b.pdf": b}, linked=set(), delete=True) == []
+    assert textbooks.check_copies({"a.pdf": a, "b.pdf": b}, linked=set()) == []
 
 
-def test_check_copies_same_title_other_authors_not_grouped(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
+def test_check_copies_same_title_other_authors_not_grouped() -> None:
     a = _make_book("Signals and Systems", "1st", 2000, 100, authors="Oppenheim, Willsky")
     b = _make_book("Signals and Systems", "1st", 2000, 100, complete=False, authors="Haykin, Van Veen")
-    assert textbooks.check_copies(settings, {"a.pdf": a, "b.pdf": b}, linked=set(), delete=True) == []
+    assert textbooks.check_copies({"a.pdf": a, "b.pdf": b}, linked=set()) == []
 
 
-def test_check_copies_report_only_marks_linked_by_name(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
+def test_check_copies_report_only_marks_linked_by_name() -> None:
     good = _make_book("Pattern Recognition", "1st", 2000, 100)
     incomplete = _make_book("Pattern Recognition", "1st", 2000, 100, complete=False)
     books = {"ECE 253/Textbooks/good.pdf": good, "ECE 253/Textbooks/bad.pdf": incomplete}
-    assert textbooks.check_copies(settings, books, linked={"bad.pdf"}, delete=False) == [
+    assert textbooks.check_copies(books, linked={"bad.pdf"}) == [
         "ECE 253/Textbooks/bad.pdf: incomplete; keep ECE 253/Textbooks/good.pdf (report only, linked)"
     ]
-
-
-def test_check_copies_delete_keeps_copy_linked_by_name(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    good = _make_book("Pattern Recognition", "1st", 2000, 100)
-    incomplete = _make_book("Pattern Recognition", "1st", 2000, 100, complete=False)
-    books = {"ECE 253/Textbooks/good.pdf": good, "ECE 253/Textbooks/bad.pdf": incomplete}
-    textbooks_dir = tmp_path / "vault" / "ECE 253" / "Textbooks"
-    textbooks_dir.mkdir(parents=True)
-    (textbooks_dir / "good.pdf").write_bytes(b"good")
-    bad_file = textbooks_dir / "bad.pdf"
-    bad_file.write_bytes(b"data")
-    assert textbooks.check_copies(settings, books, linked={"bad.pdf"}, delete=True) == [
-        "ECE 253/Textbooks/bad.pdf: incomplete; keep ECE 253/Textbooks/good.pdf (linked, kept)"
-    ]
-    assert bad_file.exists()

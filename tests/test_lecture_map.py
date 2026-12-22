@@ -617,28 +617,23 @@ def test_ensure_book_maps_runs_copy_check_report_only(
         "linked_pdf_names",
         lambda settings: frozenset({"b.pdf"}),
     )
-    calls: list[tuple[Any, Any, Any]] = []
+    calls: list[tuple[Any, Any]] = []
 
-    def fake_check_copies(
-        settings: Any, books: Any, *, linked: Any, delete: Any
-    ) -> list[Any]:
-        calls.append((books, linked, delete))
+    def fake_check_copies(books: Any, *, linked: Any) -> list[str]:
+        calls.append((books, linked))
         return []
 
     monkeypatch.setattr(lecture_map, "check_copies", fake_check_copies)
 
     assert lecture_map.ensure_book_maps(settings, "ECE 1") == 1
     assert len(calls) == 1
-    books, linked, delete = calls[0]
-    assert delete is False
+    books, linked = calls[0]
     assert linked == frozenset({"b.pdf"})
     assert set(books) == {
         "ECE 1/Textbooks/a.pdf",
         "ECE 1/Textbooks/b.pdf",
         "ECE 1/Textbooks/c.pdf",
     }
-    assert books["ECE 1/Textbooks/c.pdf"].built is True
-    assert books["ECE 1/Textbooks/a.pdf"].built is False
 
 
 def test_ensure_book_maps_single_book_skips_copy_check(
@@ -718,7 +713,7 @@ def test_ensure_book_maps_uses_given_linked(tmp_path: Path, monkeypatch: pytest.
     )
     got: list[Any] = []
 
-    def fake_check_copies(settings: Any, books: Any, *, linked: Any, delete: Any) -> list[Any]:
+    def fake_check_copies(books: Any, *, linked: Any) -> list[str]:
         got.append(linked)
         return []
 

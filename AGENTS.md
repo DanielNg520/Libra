@@ -12,7 +12,7 @@ Agent behaviour rules (notetaker, homework, study notes, exam sheets) live in Hi
 Smallest correct diff; reuse before adding; code goes through TriAPI's rebuild pipeline, never hand-written.
 
 ## START HERE (next session)
-Next step: remove dead copy-check deletion path (`lecture_map.ensure_book_maps`, `check_copies`) by TriAPI dispatch.
+Next step: verify the suspected findings F23, F217, F221, then fix by TriAPI dispatch.
 Test command: `uv run --extra fedora --extra plot --extra study --extra anki pytest -q`; without `anki` the sync tests skip.
 
 ## Owner decisions
@@ -122,10 +122,10 @@ Owner (2026-10-29): a scanned textbook, once identified, is never retried (no we
 Scanned rule: `load_cached_map` retries an empty map weekly only if searchable; a scanned map (`searchable` false) is final; a new copy has a new sha.
 F18 rule: `lecture_map._link_targets` scans links (angle, balanced parens, newline ends a target), strips a trailing quoted title.
 F19 rule: `write_maps` passes a `functools.cache` getter `linked`; `ensure_book_maps(..., linked=)` scans the vault at most once per run, lazily.
-Owner (2026-10-30): `check_copies` is needed; `ensure_book_maps` runs it per course over cached maps, `delete=False`; lines go to the journal.
+Owner (2026-10-30): `check_copies` is needed; `ensure_book_maps` runs it per course over cached maps; lines go to the journal.
 CC guard: `lecture_map.linked_pdf_names` collects PDF names from vault note links (Markdown, `<...>`, wikilinks, `file:///`); skips `Tools/` and dot dirs.
 CC rule: `linked` matches by file name, not path, because notes keep stale relative and Mac `file:///` links; report-only lines say `report only, linked`.
-Copy-check deletion is never armed (owner, 2026-11-16); `check_copies` stays report-only; remove dead `delete=True` path in `lecture_map.ensure_book_maps`/`check_copies`.
+`check_copies` is report-only and never deletes a file (owner, 2026-11-16).
 Seam (CC): a note citing a book only in prose (no link) is not in `linked`; owner (2026-10-30): record only, no protection.
 Seam: `refresh_exports` builds maps before readings, so only an image-only renamed deck reaches `Tools/maps/` one export later; searchable decks map at once from the text layer.
 Rule: `source_pages.text_layer_pages(path)` is the one home for text-layer fallback (`{}` if not searchable, `None` on failure), used by `lecture_map.load_units` and `reading_export` when `cached_pages` is empty.

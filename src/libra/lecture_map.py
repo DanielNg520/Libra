@@ -12,7 +12,7 @@ import functools
 import re
 import subprocess
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -497,7 +497,6 @@ def ensure_book_maps(
     vault = settings.obsidian_academic_vault_dir
     built = 0
     recorded: list[tuple[str, Path, str]] = []
-    built_shas: set[str] = set()
     for source in sources:
         path = vault / source.rel
         try:
@@ -523,7 +522,6 @@ def ensure_book_maps(
         try:
             book_map(keyed_settings, path, sha)
             built += 1
-            built_shas.add(sha)
         except (GeminiError, OSError, ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             log.warning("chapter map failed for %s: %s", source.rel, type(exc).__name__)
             with contextlib.suppress(OSError):
@@ -536,13 +534,11 @@ def ensure_book_maps(
         book = load_cached_map(cache_file, path)
         if book is None:
             continue
-        if sha in built_shas:
-            book = replace(book, built=True)
         books[rel] = book
     if len(books) > 1:
         try:
             names = linked() if linked is not None else linked_pdf_names(settings)
-            check_copies(settings, books, linked=names, delete=False)
+            check_copies(books, linked=names)
         except (OSError, ValueError) as exc:
             log.warning("copy check failed for %s: %s", course, type(exc).__name__)
     return built

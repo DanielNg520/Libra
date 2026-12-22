@@ -20,7 +20,6 @@ from libra.lecture_docs import (
     render_pages,
     save_checkpoint,
 )
-from libra.sources import TEXTBOOKS_DIR
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +95,6 @@ class BookMap:
     searchable: bool
     complete: bool
     entries: tuple[BookEntry, ...]
-    built: bool = False
 
     @property
     def usable(self) -> bool:
@@ -454,7 +452,7 @@ def book_map(
             )
         data = _parse_json_reply(reply)
         title, authors, edition, year = _clean_metadata(data, path.stem)
-        book = BookMap(title, authors, edition, year, pages, False, False, (), built=True)
+        book = BookMap(title, authors, edition, year, pages, False, False, ())
         _save_map(cache_file, book)
         log.info(
             "Built map for %s: title=%r, located 0/0 chapters, 0 entries, complete=False",
@@ -503,7 +501,7 @@ def book_map(
             and not has_gap(labels)
         )
 
-    book = BookMap(title, authors, edition, year, pages, True, complete, entries, built=True)
+    book = BookMap(title, authors, edition, year, pages, True, complete, entries)
     _save_map(cache_file, book)
     log.info(
         "Built map for %s: title=%r, located %d/%d chapters, %d entries, complete=%s",
@@ -524,11 +522,9 @@ def _normalize_authors(authors: str) -> str:
 
 
 def check_copies(
-    settings: Settings,
     books: Mapping[str, BookMap],
     *,
     linked: Collection[str],
-    delete: bool,
 ) -> list[str]:
     """Find redundant copies; `linked` holds PDF file names (not paths) cited by vault notes."""
     lines: list[str] = []
@@ -550,7 +546,7 @@ def check_copies(
             ),
             reverse=True,
         )
-        winner_rel, winner = group[0]
+        winner_rel = group[0][0]
         for loser_rel, loser in group[1:]:
             cited = PurePosixPath(loser_rel).name in linked
             if not loser.complete:
@@ -562,27 +558,8 @@ def check_copies(
 
             if reason == "older or same edition":
                 outcome = "logged only"
-            elif not delete:
-                outcome = "report only, linked" if cited else "report only"
-            elif cited:
-                outcome = "linked, kept"
-            elif loser.built:
-                outcome = "built this run, kept"
-            elif not (winner.complete and winner.searchable):
-                outcome = "winner unusable, kept"
             else:
-                vault = settings.obsidian_academic_vault_dir
-                if vault is None:
-                    raise ValueError("obsidian_academic_vault_dir is not set")
-                loser_path = (vault / loser_rel).resolve()
-                if loser_path.parent.name != TEXTBOOKS_DIR or loser_path.parent.parent.parent != vault.resolve():
-                    outcome = "outside Textbooks, kept"
-                else:
-                    try:
-                        loser_path.unlink()
-                        outcome = "deleted"
-                    except OSError as exc:
-                        outcome = f"delete failed: {exc}"
+                outcome = "report only, linked" if cited else "report only"
 
             line = f"{loser_rel}: {reason}; keep {winner_rel} ({outcome})"
             lines.append(line)
